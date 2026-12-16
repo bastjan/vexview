@@ -4,12 +4,25 @@
 package main
 
 import (
+	"embed"
+	"flag"
 	"io"
+	"io/fs"
 	"net/http"
 )
 
+//go:embed public/*
+var files embed.FS
+
 func main() {
-	http.Handle("/", http.FileServer(http.Dir("public")))
+	addr := flag.String("addr", ":8080", "HTTP network address")
+	flag.Parse()
+
+	public, err := fs.Sub(files, "public")
+	if err != nil {
+		panic(err)
+	}
+	http.Handle("/", http.FileServer(http.FS(public)))
 	http.Handle("/proxy", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		url := r.URL.Query().Get("url")
 		if url == "" {
@@ -28,5 +41,6 @@ func main() {
 		}
 		io.Copy(w, resp.Body)
 	}))
-	http.ListenAndServe(":8080", nil)
+
+	http.ListenAndServe(*addr, nil)
 }
