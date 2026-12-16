@@ -1,7 +1,375 @@
-<code>
-  <h1>{{.Document.document.tracking.id}}: {{.Document.document.title}}</h1>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #1f2933;
+    --muted: #616d79;
+    --line: #d8dee6;
+    --surface: #ffffff;
+    --soft: #f4f6f8;
+    --red: #b00020;
+    --red-soft: #fdebec;
+    --green: #2e6b3e;
+    --green-soft: #edf7ef;
+    --amber: #805500;
+    --amber-soft: #fff4d6;
+    --blue: #315f85;
+    --blue-soft: #edf4fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--soft);
+    color: var(--ink);
+    font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  a { color: #245b86; }
+  .page { max-width: 1160px; margin: 0 auto; padding: 32px 20px 64px; }
+  .header {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 5px solid var(--red);
+    border-radius: 6px;
+    padding: 24px;
+  }
+  .eyebrow {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  h1, h2, h3 { line-height: 1.25; margin-top: 0; }
+  h1 { margin: 6px 0 10px; font-size: clamp(26px, 4vw, 38px); }
+  h2 { margin: 28px 0 12px; font-size: 21px; }
+  h3 { margin: 18px 0 8px; font-size: 16px; }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-top: 18px;
+  }
+  .meta {
+    border-left: 3px solid var(--line);
+    padding-left: 10px;
+  }
+  .meta-label {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .badge {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .badge-critical, .badge-Critical, .badge-high, .badge-High { background: var(--red-soft); color: var(--red); }
+  .badge-moderate, .badge-Moderate, .badge-medium, .badge-Medium { background: var(--amber-soft); color: var(--amber); }
+  .badge-low { background: var(--blue-soft); color: var(--blue); }
+  .badge-fixed { background: var(--green-soft); color: var(--green); }
+  .badge-known_not_affected { background: var(--blue-soft); color: var(--blue); }
+  .badge-known_affected, .badge-under_investigation { background: var(--amber-soft); color: var(--amber); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    margin: 14px 0;
+  }
+  .card-body { padding: 18px 20px; }
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+    padding: 14px 20px;
+  }
+  .card-header h2, .card-header h3 { margin: 0; }
+  .note { border-left: 3px solid var(--line); padding: 7px 12px; margin: 10px 0; }
+  .note strong { display: block; }
+  .status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+  }
+  .status-box {
+    min-height: 90px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 12px;
+  }
+  .status-box h3 { margin: 0 0 8px; }
+  ul.clean { list-style: none; margin: 0; padding: 0; }
+  ul.clean li { border-bottom: 1px solid #edf0f3; padding: 5px 0; overflow-wrap: anywhere; }
+  ul.clean li:last-child { border-bottom: 0; }
+  code, pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .score-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .score {
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 12px;
+  }
+  .vector { overflow-wrap: anywhere; color: var(--muted); font-size: 13px; }
+  details { border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
+  details + details { margin-top: 6px; }
+  summary { cursor: pointer; padding: 10px 12px; font-weight: 650; }
+  summary.product-tree-summary { padding: 14px 16px; }
+  summary.product-tree-summary h2 { margin: 0; }
+  details > div { border-top: 1px solid var(--line); padding: 10px 12px 12px; }
+  .branch { margin-left: 18px; border-left: 1px solid var(--line); padding-left: 12px; }
+  .branch-root { margin-left: 0; border-left: 0; padding-left: 0; }
+  .branch-name { margin: 8px 0 2px; }
+  .branch-name strong { margin-right: 6px; }
+  .small { color: var(--muted); font-size: 13px; }
+  pre { background: #111827; color: #edf2f7; border-radius: 5px; padding: 16px; overflow: auto; max-height: 520px; }
+  .remediation { border-left: 3px solid var(--blue); }
+  @media (max-width: 640px) {
+    .page { padding: 16px 10px 40px; }
+    .header { padding: 18px 14px; }
+    .card-header { align-items: flex-start; flex-direction: column; }
+  }
+</style>
+
+<div class="page">
+  {{with .Document.document}}
+  <header class="header">
+    <div class="eyebrow">{{.category}} · CSAF {{.csaf_version}}</div>
+    <h1>{{.tracking.id}}: {{.title}}</h1>
+    {{with .publisher}}
+      <div class="small">{{.name}}{{if .contact_details}} · <a href="{{.contact_details}}">Contact</a>{{end}}</div>
+    {{end}}
+
+    <div class="meta-grid">
+      {{with .aggregate_severity}}
+      <div class="meta">
+        <span class="meta-label">Severity</span>
+        <span class="badge badge-{{.text}}">{{.text}}</span>
+      </div>
+      {{end}}
+      {{with .tracking}}
+      <div class="meta"><span class="meta-label">Document status</span>{{.status}}</div>
+      <div class="meta"><span class="meta-label">Document version</span>{{.version}}</div>
+      <div class="meta"><span class="meta-label">Released</span>{{.initial_release_date}}</div>
+      <div class="meta"><span class="meta-label">Last updated</span>{{.current_release_date}}</div>
+      {{end}}
+    </div>
+
+    {{with .distribution}}
+    <div class="small" style="margin-top:14px">
+      {{.text}}
+      {{with .tlp}} · TLP <strong>{{.label}}</strong>{{if .url}} · <a href="{{.url}}">{{.url}}</a>{{end}}{{end}}
+    </div>
+    {{end}}
+  </header>
+
+  {{with .notes}}
+  <section>
+    <h2>Document notes</h2>
+    {{range .}}
+    <div class="note">
+      {{with .title}}<strong>{{.}}</strong>{{end}}
+      {{.text}}
+    </div>
+    {{end}}
+  </section>
+  {{end}}
+
+  {{with .tracking.revision_history}}
+  <section>
+    <h2>Revision history</h2>
+    <div class="card"><div class="card-body">
+      <ul class="clean">
+        {{range .}}
+        <li><strong>{{.number}}</strong> · {{.date}} — {{.summary}}</li>
+        {{end}}
+      </ul>
+    </div></div>
+  </section>
+  {{end}}
+
+  {{with .references}}
+  <section>
+    <h2>Document references</h2>
+    <div class="card"><div class="card-body"><ul class="clean">
+      {{range .}}<li><a href="{{.url}}">{{.summary}}</a> <span class="small">({{.category}})</span></li>{{end}}
+    </ul></div></div>
+  </section>
+  {{end}}
+  {{end}}
+
+  {{with .Document.product_tree}}
+  <details class="card">
+    <summary class="product-tree-summary"><h2>Product tree</h2></summary>
+    <div>
+      {{with .branches}}
+      {{range .}}
+        {{template "branch" .}}
+      {{end}}
+      {{end}}
+
+      {{with .relationships}}
+      <details>
+        <summary>Relationships ({{len .}})</summary>
+        <div><ul class="clean">
+          {{range .}}
+          <li>
+            {{with .full_product_name}}<strong>{{.name}}</strong>{{end}}
+            {{with .full_product_name.product_id}}<br><code>{{.}}</code>{{end}}
+            {{if .product_reference}}<br><span class="small">{{.product_reference}} relates to {{.relates_to_product_reference}}</span>{{end}}
+          </li>
+          {{end}}
+        </ul></div>
+      </details>
+      {{end}}
+    </div>
+  </details>
+  {{end}}
+
+  {{with .Document.vulnerabilities}}
+  <section>
+    <h2>Vulnerabilities</h2>
+    {{range .}}
+    <article class="card">
+      <div class="card-header">
+        <div>
+          <div class="eyebrow">{{.cve}}</div>
+          <h2>{{.title}}</h2>
+        </div>
+        {{with .cwe}}<span class="badge badge-moderate">{{.id}} · {{.name}}</span>{{end}}
+      </div>
+      <div class="card-body">
+        {{with .release_date}}<div class="small">Release date: {{.}}</div>{{end}}
+        {{with .discovery_date}}<div class="small">Discovery date: {{.}}</div>{{end}}
+
+        {{with .notes}}
+        <h3>Details</h3>
+        {{range .}}
+        <div class="note">{{with .title}}<strong>{{.}}</strong>{{end}}{{.text}}</div>
+        {{end}}
+        {{end}}
+
+        {{with .product_status}}
+        <h3>Product status</h3>
+        <div class="status-grid">
+          {{with .fixed}}
+          <div class="status-box"><h3><span class="badge badge-fixed">Fixed</span></h3><ul class="clean">{{range .}}<li>{{.}}</li>{{end}}</ul></div>
+          {{end}}
+          {{with .known_affected}}
+          <div class="status-box"><h3><span class="badge badge-known_affected">Known affected</span></h3><ul class="clean">{{range .}}<li>{{.}}</li>{{end}}</ul></div>
+          {{end}}
+          {{with .known_not_affected}}
+          <div class="status-box"><h3><span class="badge badge-known_not_affected">Known not affected</span></h3><ul class="clean">{{range .}}<li>{{.}}</li>{{end}}</ul></div>
+          {{end}}
+          {{with .under_investigation}}
+          <div class="status-box"><h3><span class="badge badge-under_investigation">Under investigation</span></h3><ul class="clean">{{range .}}<li>{{.}}</li>{{end}}</ul></div>
+          {{end}}
+        </div>
+        {{end}}
+
+        {{with .scores}}
+        <h3>CVSS scores</h3>
+        <div class="score-grid">
+          {{range .}}
+            {{$score := .}}
+            {{with .cvss_v3}}
+            {{$cvss := .}}
+            <div class="score">
+              <strong>CVSS {{.version}}</strong>
+              {{with $cvss.baseScore}} — <span class="badge badge-moderate">{{.}} {{$cvss.baseSeverity}}</span>{{end}}
+              {{with .vectorString}}<div class="vector">{{.}}</div>{{end}}
+              {{with $score.products}}<div class="small">Products: {{range $i, $p := .}}{{if $i}}, {{end}}{{$p}}{{end}}</div>{{end}}
+            </div>
+            {{end}}
+          {{end}}
+        </div>
+        {{end}}
+
+        {{with .threats}}
+        <h3>Severity and impact</h3>
+        {{range .}}
+        <div class="note">
+          {{with .category}}<strong>{{.}}</strong>{{end}}
+          {{.details}}
+          {{with .product_ids}}<div class="small">Products: {{range $i, $p := .}}{{if $i}}, {{end}}{{$p}}{{end}}</div>{{end}}
+        </div>
+        {{end}}
+        {{end}}
+
+        {{with .remediations}}
+        <h3>Remediations</h3>
+        {{range .}}
+        <div class="note remediation">
+          <strong>{{.category}}</strong>
+          {{.details}}
+          {{with .url}}<div><a href="{{.}}">{{.}}</a></div>{{end}}
+          {{with .product_ids}}<div class="small">Products: {{range $i, $p := .}}{{if $i}}, {{end}}{{$p}}{{end}}</div>{{end}}
+        </div>
+        {{end}}
+        {{end}}
+
+        {{with .references}}
+        <h3>References</h3>
+        <ul class="clean">
+          {{range .}}<li><a href="{{.url}}">{{.summary}}</a> <span class="small">({{.category}})</span></li>{{end}}
+        </ul>
+        {{end}}
+
+        {{with .ids}}
+        <h3>Other identifiers</h3>
+        <ul class="clean">{{range .}}<li><strong>{{.system_name}}:</strong> {{.text}}</li>{{end}}</ul>
+        {{end}}
+
+        {{with .flags}}
+        <h3>Flags</h3>
+        {{range .}}
+        <div class="note"><strong>{{.label}}</strong>{{with .product_ids}}<div class="small">{{range $i, $p := .}}{{if $i}}, {{end}}{{$p}}{{end}}</div>{{end}}</div>
+        {{end}}
+        {{end}}
+
+        {{with .acknowledgments}}
+        <h3>Acknowledgments</h3>
+        {{range .}}
+          {{with .names}}<div class="note">{{range $i, $n := .}}{{if $i}}, {{end}}{{$n}}{{end}}</div>{{end}}
+        {{end}}
+        {{end}}
+      </div>
+    </article>
+    {{end}}
+  </section>
+  {{end}}
+
   <details>
-    <summary>Raw Document</summary>
+    <summary>Raw CSAF document</summary>
     <pre>{{.DocumentRaw}}</pre>
   </details>
-</code>
+</div>
+
+{{define "branch"}}
+  {{if .category}}
+  <div class="branch">
+    <div class="branch-name">
+      <strong>{{.category}}</strong>
+      {{.name}}
+    </div>
+    {{with .product}}
+    <div class="small">
+      {{with .product_id}}Product ID: <code>{{.}}</code>{{end}}
+      {{with .product_identification_helper}}
+        {{with .cpe}}<br>CPE: <code>{{.}}</code>{{end}}
+        {{with .purl}}<br>PURL: <code>{{.}}</code>{{end}}
+      {{end}}
+    </div>
+    {{end}}
+    {{with .branches}}
+      {{range .}}{{template "branch" .}}{{end}}
+    {{end}}
+  </div>
+  {{end}}
+{{end}}
