@@ -34,7 +34,7 @@ func run() error {
 		return fmt.Errorf("Missing 'url' query parameter")
 	}
 
-	body().SetInnerHTML("Loading...")
+	body().SetInnerHTML("Fetching and rendering document...")
 
 	doc, err := http.Get(dom.GetWindow().Location().Origin() + "/proxy?url=" + params.Get("url"))
 	if err != nil {
