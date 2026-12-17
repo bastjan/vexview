@@ -1,5 +1,4 @@
-//go:generate env GOOS=js GOARCH=wasm go build -o public/main.wasm ./wasmmodule
-//go:generate cp $GOROOT/lib/wasm/wasm_exec.js public/
+//go:generate go run ./pack
 
 package main
 
@@ -9,20 +8,23 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"path/filepath"
+	"strings"
 )
 
-//go:embed public/*
+//go:embed embed/*
 var files embed.FS
 
 func main() {
 	addr := flag.String("addr", ":8080", "HTTP network address")
 	flag.Parse()
 
-	public, err := fs.Sub(files, "public")
+	embedded, err := fs.Sub(files, "embed")
 	if err != nil {
 		panic(err)
 	}
-	http.Handle("/", http.FileServer(http.FS(public)))
+
+	http.Handle("/", cacheMiddleware(http.FileServer(http.FS(embedded))))
 	http.Handle("/proxy", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		url := r.URL.Query().Get("url")
 		if url == "" {
@@ -43,4 +45,24 @@ func main() {
 	}))
 
 	http.ListenAndServe(*addr, nil)
+}
+
+func cacheMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ext := strings.ToLower(filepath.Ext(r.URL.Path))
+
+		switch ext {
+		case ".js":
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		case ".wasm":
+			w.Header().Set("Content-Encoding", "zstd")
+			w.Header().Set("Content-Type", "application/wasm")
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			r.URL.Path += ".zst"
+		default:
+			w.Header().Set("Cache-Control", "no-cache, must-revalidate")
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }
